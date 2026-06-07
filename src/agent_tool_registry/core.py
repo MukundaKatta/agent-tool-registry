@@ -53,12 +53,9 @@ class AgentToolRegistry:
     """Registry of callable tool functions.
 
     Tools are registered by name and can be called by name.  The registry
-    tracks invocation counts, error counts, and per-call latency.
-
-    Args:
-        strict: When ``True``, :meth:`call` raises :class:`ToolNotFoundError`
-                for unknown tool names.  When ``False``, raises anyway —
-                ``strict`` is here for API symmetry and future use.
+    tracks invocation counts, error counts, success counts, error rate, and
+    per-call latency.  Calling or querying an unknown tool raises
+    :class:`ToolNotFoundError`.
     """
 
     def __init__(self) -> None:
