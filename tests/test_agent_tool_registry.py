@@ -187,6 +187,12 @@ def test_safe_call_raises_on_unknown_tool():
         AgentToolRegistry().safe_call("nope")
 
 
+def test_safe_call_default_is_none():
+    r = AgentToolRegistry()
+    r.register("fail", _fail)
+    assert r.safe_call("fail") is None
+
+
 # ---------------------------------------------------------------------------
 # Queries — tools
 # ---------------------------------------------------------------------------
@@ -296,6 +302,29 @@ def test_call_counts_by_tool():
     assert counts["b"] == 1
 
 
+def test_error_count_isolated_per_tool():
+    r = AgentToolRegistry()
+    r.register("add", _add).register("fail", _fail)
+    r.call("add", a=1, b=2)
+    with pytest.raises(RuntimeError):
+        r.call("fail")
+    assert r.error_count("add") == 0
+    assert r.error_count("fail") == 1
+    assert r.error_count() == 1
+
+
+def test_avg_latency_ms_aggregate_zero_when_no_calls():
+    assert AgentToolRegistry().avg_latency_ms() == pytest.approx(0.0)
+
+
+def test_avg_latency_ms_aggregate_after_calls():
+    r = AgentToolRegistry()
+    r.register("add", _add)
+    r.call("add", a=1, b=2)
+    r.call("add", a=3, b=4)
+    assert r.avg_latency_ms() >= 0.0
+
+
 # ---------------------------------------------------------------------------
 # reset_stats / summary
 # ---------------------------------------------------------------------------
@@ -342,3 +371,16 @@ def test_summary_values():
     assert s["tools"] == 1
     assert s["total_calls"] == 1
     assert s["total_errors"] == 0
+
+
+def test_summary_reflects_errors():
+    r = AgentToolRegistry()
+    r.register("add", _add).register("fail", _fail)
+    r.call("add", a=1, b=2)
+    with pytest.raises(RuntimeError):
+        r.call("fail")
+    s = r.summary()
+    assert s["total_calls"] == 2
+    assert s["total_errors"] == 1
+    assert s["error_rate"] == pytest.approx(0.5)
+    assert s["by_tool"] == {"add": 1, "fail": 1}
